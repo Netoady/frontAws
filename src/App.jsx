@@ -1,122 +1,130 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
+import { videoService } from './services/videoService';
+import { UploadCard } from './components/UploadCard';
+import { VideoList } from './components/VideoList';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [originais, setOriginais] = useState([]);
+  const [comprimidos, setComprimidos] = useState([]);
+  const [carregandoListas, setCarregandoListas] = useState(false);
+  const [carregandoAcao, setCarregandoAcao] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  async function carregarListas() {
+    setCarregandoListas(true);
+    try {
+      const [listaOriginais, listaComprimidos] = await Promise.all([
+        videoService.listarOriginais(),
+        videoService.listarComprimidos(),
+      ]);
+      setOriginais(Array.isArray(listaOriginais) ? listaOriginais : []);
+      setComprimidos(Array.isArray(listaComprimidos) ? listaComprimidos : []);
+    } catch (erro) {
+      setFeedback({ tipo: 'erro', texto: `Falha ao carregar vídeos: ${erro.message}` });
+    } finally {
+      setCarregandoListas(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarListas();
+  }, []);
+
+  async function handleUploadConcluido(res) {
+    setFeedback({
+      tipo: 'ok',
+      texto: `${res.mensagem} (${res.chaveS3}) — A compressão na EC2 já foi iniciada.`,
+    });
+    await carregarListas();
+  }
+
+  async function handleStatus(chave) {
+    setCarregandoAcao(true);
+    try {
+      const res = await videoService.consultarStatus(chave);
+      const statusTexto = res.status || JSON.stringify(res);
+      setFeedback({ tipo: 'ok', texto: `Status de ${chave.split('/').pop()}: ${statusTexto}` });
+    } catch (erro) {
+      setFeedback({ tipo: 'erro', texto: erro.message });
+    } finally {
+      setCarregandoAcao(false);
+    }
+  }
+
+  async function handleDownload(chave) {
+    setCarregandoAcao(true);
+    try {
+      const res = await videoService.obterUrlDownload(chave, 15);
+      window.open(res.urlDownload, '_blank', 'noopener,noreferrer');
+      setFeedback({
+        tipo: 'ok',
+        texto: `Link temporário gerado (${res.expiraEmMinutos} min) e aberto em nova aba.`,
+      });
+    } catch (erro) {
+      setFeedback({ tipo: 'erro', texto: erro.message });
+    } finally {
+      setCarregandoAcao(false);
+    }
+  }
+
+  async function handleExcluir(chave) {
+    if (!window.confirm(`Deseja realmente excluir "${chave}" do S3?`)) return;
+
+    setCarregandoAcao(true);
+    try {
+      const res = await videoService.excluirVideo(chave);
+      setFeedback({ tipo: 'ok', texto: res.mensagem || 'Vídeo excluído com sucesso.' });
+      await carregarListas();
+    } catch (erro) {
+      setFeedback({ tipo: 'erro', texto: erro.message });
+    } finally {
+      setCarregandoAcao(false);
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-container">
+      <header className="header">
+        <h1>Compressor de Rhavídeos</h1>
+        <p>Envio, compressão assíncrona na AWS e gerenciamento S3</p>
+      </header>
 
-      <div className="ticks"></div>
+      <UploadCard
+        onUploadConcluido={handleUploadConcluido}
+        onErro={(texto) => setFeedback({ tipo: 'erro', texto })}
+        onAtualizarListas={carregarListas}
+        carregandoListas={carregandoListas}
+      />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {feedback && (
+        <div className={`feedback ${feedback.tipo}`} style={{ marginBottom: '1.5rem' }}>
+          {feedback.texto}
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <main className="grid-listas">
+        <VideoList
+          titulo="Originais"
+          videos={originais}
+          tipo="original"
+          mensagemVazio="Nenhum vídeo na pasta videos-originais/."
+          onStatus={handleStatus}
+          onDownload={handleDownload}
+          onExcluir={handleExcluir}
+          carregandoAcao={carregandoAcao}
+        />
+
+        <VideoList
+          titulo="Comprimidos"
+          videos={comprimidos}
+          tipo="comprimido"
+          mensagemVazio="Nenhum vídeo na pasta videos-comprimidos/."
+          onStatus={handleStatus}
+          onDownload={handleDownload}
+          onExcluir={handleExcluir}
+          carregandoAcao={carregandoAcao}
+        />
+      </main>
+    </div>
+  );
 }
-
-export default App
