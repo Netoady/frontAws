@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { videoService } from './services/videoService';
 import { UploadCard } from './components/UploadCard';
+import { BuscaPorIdCard } from './components/BuscaPorIdCard';
 import { VideoList } from './components/VideoList';
 
 export default function App() {
@@ -31,9 +32,10 @@ export default function App() {
   }, []);
 
   async function handleUploadConcluido(res) {
+    const sufixoId = res.id !== undefined ? ` [ID #${res.id}]` : '';
     setFeedback({
       tipo: 'ok',
-      texto: `${res.mensagem} (${res.chaveS3}) — A compressão na EC2 já foi iniciada.`,
+      texto: `${res.mensagem}${sufixoId} (${res.chaveS3}) — A compressão na EC2 já foi iniciada.`,
     });
     await carregarListas();
   }
@@ -95,6 +97,8 @@ export default function App() {
         onAtualizarListas={carregarListas}
         carregandoListas={carregandoListas}
       />
+
+      <BuscaPorIdCard onBaixarUrl={handleDownload} carregandoAcao={carregandoAcao} />
 
       {feedback && (
         <div className={`feedback ${feedback.tipo}`} style={{ marginBottom: '1.5rem' }}>

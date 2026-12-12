@@ -30,6 +30,21 @@ export const videoService = {
     return tratarResposta(response);
   },
 
+  async buscarPorId(id) {
+    const response = await fetch(`${API_BASE_URL}/${id}`);
+    return tratarResposta(response);
+  },
+
+  async buscarOriginalPorId(id) {
+    const response = await fetch(`${API_BASE_URL}/${id}/original`);
+    return tratarResposta(response);
+  },
+
+  async buscarComprimidoPorId(id) {
+    const response = await fetch(`${API_BASE_URL}/${id}/comprimido`);
+    return tratarResposta(response);
+  },
+
   async consultarStatus(chave) {
     const params = new URLSearchParams({ chave });
     const response = await fetch(`${API_BASE_URL}/status?${params.toString()}`);
